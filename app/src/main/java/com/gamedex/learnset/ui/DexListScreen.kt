@@ -1,0 +1,320 @@
+package com.gamedex.learnset.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gamedex.learnset.data.Game
+import com.gamedex.learnset.data.PokemonSummary
+import com.gamedex.learnset.ui.theme.Amber
+import com.gamedex.learnset.ui.theme.AmberInk
+import com.gamedex.learnset.ui.theme.Cream
+import com.gamedex.learnset.ui.theme.InkHigh
+import com.gamedex.learnset.ui.theme.InkRaised
+import com.gamedex.learnset.ui.theme.Mist
+import com.gamedex.learnset.ui.theme.dexNumber
+import com.gamedex.learnset.ui.theme.roman
+import com.gamedex.learnset.ui.theme.typeColor
+
+@Composable
+fun DexListScreen(
+    state: DexUiState,
+    onQueryChange: (String) -> Unit,
+    onGenerationChange: (Int) -> Unit,
+    onPickGame: () -> Unit,
+    onOpen: (Int) -> Unit,
+) {
+    val selectedGame = state.games.firstOrNull { it.id == state.selectedGameId }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Text(
+                text = "GAMEDEX",
+                style = MaterialTheme.typography.labelMedium,
+                color = Amber,
+            )
+            Text(
+                text = "Level-up moves",
+                style = MaterialTheme.typography.displaySmall,
+            )
+            Text(
+                text = "What each Pokémon learns, in every main-series game.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Mist,
+            )
+            Spacer(Modifier.height(16.dp))
+            GameContextBar(
+                game = selectedGame,
+                onClick = onPickGame,
+            )
+            Spacer(Modifier.height(12.dp))
+            SearchField(
+                value = state.query,
+                onValueChange = onQueryChange,
+                placeholder = "Search Pokémon",
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "INTRODUCED IN",
+                style = MaterialTheme.typography.labelMedium,
+                color = Mist,
+            )
+            Spacer(Modifier.height(8.dp))
+            GenerationChips(
+                selected = state.generation,
+                onSelect = onGenerationChange,
+            )
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        when {
+            !state.listLoaded -> {
+                BoxCentered { CircularProgressIndicator(color = Amber) }
+            }
+            state.results.isEmpty() -> {
+                BoxCentered {
+                    Text(
+                        text = "No Pokémon match that search.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Mist,
+                    )
+                }
+            }
+            else -> {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item {
+                        Text(
+                            text = "${state.results.size} Pokémon",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Mist,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
+                    items(state.results, key = { it.id }) { pokemon ->
+                        PokemonRow(pokemon = pokemon, onClick = { onOpen(pokemon.id) })
+                    }
+                    item {
+                        Text(
+                            text = "Levels come from PokéAPI. Evo means the move is learned on evolution. Fan-made and not affiliated with Nintendo, Game Freak, or Creatures.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Mist,
+                            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                        )
+                    }
+                }
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun BoxCentered(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun GameContextBar(game: Game?, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(InkHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "LEVELS FROM",
+                style = MaterialTheme.typography.labelMedium,
+                color = Amber,
+            )
+            Text(
+                text = game?.name ?: "Choose a game",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (game != null) {
+                Text(
+                    text = "Generation ${roman(game.generation)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Mist,
+                )
+            }
+        }
+        Icon(
+            imageVector = Icons.Filled.KeyboardArrowDown,
+            contentDescription = "Change game",
+            tint = Cream,
+        )
+    }
+}
+
+@Composable
+fun SearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(InkRaised)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Search,
+            contentDescription = null,
+            tint = Mist,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = TextStyle(
+                color = Cream,
+                fontSize = 16.sp,
+                fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
+            ),
+            cursorBrush = SolidColor(Amber),
+            modifier = Modifier.fillMaxWidth(),
+            decorationBox = { inner ->
+                if (value.isEmpty()) {
+                    Text(placeholder, color = Mist, style = MaterialTheme.typography.bodyLarge)
+                }
+                inner()
+            },
+        )
+    }
+}
+
+@Composable
+private fun GenerationChips(selected: Int, onSelect: (Int) -> Unit) {
+    val options = listOf(0) + (1..9).toList()
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(options) { generation ->
+            val label = if (generation == 0) "All" else roman(generation)
+            FilterChip(
+                selected = selected == generation,
+                onClick = { onSelect(generation) },
+                label = { Text(label) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Amber,
+                    selectedLabelColor = AmberInk,
+                    containerColor = InkRaised,
+                    labelColor = Cream,
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = selected == generation,
+                    borderColor = InkHigh,
+                    selectedBorderColor = Amber,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PokemonRow(pokemon: PokemonSummary, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(InkRaised)
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BoxAccent(type = pokemon.type1) {
+            PokemonArtwork(
+                pokemonId = pokemon.id,
+                name = pokemon.name,
+                size = 56.dp,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "${dexNumber(pokemon.speciesId)}   Gen ${roman(pokemon.generation)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = Amber,
+            )
+            Text(
+                text = pokemon.name,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(6.dp))
+            TypeRow(pokemon.type1, pokemon.type2)
+        }
+    }
+}
+
+@Composable
+private fun BoxAccent(type: String, content: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Spacer(
+            Modifier
+                .width(4.dp)
+                .height(48.dp)
+                .clip(RoundedCornerShape(99.dp))
+                .background(typeColor(type)),
+        )
+        Spacer(Modifier.width(8.dp))
+        content()
+    }
+}
