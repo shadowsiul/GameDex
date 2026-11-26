@@ -12,13 +12,16 @@ android {
         applicationId = "com.gamedex.learnset"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Sideload builds need a certificate. The debug keystore signs this APK
+            // so it can be installed; it is not a Play Store signing key.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

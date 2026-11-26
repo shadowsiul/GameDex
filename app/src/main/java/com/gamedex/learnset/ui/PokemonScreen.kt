@@ -55,9 +55,14 @@ fun PokemonScreen(
     state: DexUiState,
     onBack: () -> Unit,
     onSelectGame: (Int) -> Unit,
+    onSelectVariant: (Int) -> Unit,
     onMoveQueryChange: (String) -> Unit,
 ) {
-    val detail = state.detail?.takeIf { it.pokemon.id == pokemonId }
+    val detail = state.detail?.takeIf { entry ->
+        entry.pokemon.id == pokemonId || entry.variants.any { it.id == pokemonId }
+    }
+    val active = detail?.variants?.firstOrNull { it.id == state.openedPokemonId }
+        ?: detail?.pokemon
     val selectedGame = state.games.firstOrNull { it.id == state.selectedGameId }
     Column(
         modifier = Modifier
@@ -82,18 +87,18 @@ fun PokemonScreen(
             }
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = detail?.pokemon?.let { dexNumber(it.speciesId) } ?: "",
+                    text = active?.let { dexNumber(it.speciesId) } ?: "",
                     style = MaterialTheme.typography.labelMedium,
                     color = Amber,
                 )
                 Text(
-                    text = detail?.pokemon?.name ?: "Pokémon",
+                    text = active?.name ?: "Pokémon",
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
         }
 
-        if (detail == null || selectedGame == null) {
+        if (detail == null || active == null || selectedGame == null) {
             Column(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.Center,
@@ -104,7 +109,8 @@ fun PokemonScreen(
             return
         }
 
-        val pokemon = detail.pokemon
+        val pokemon = if (detail.pokemon.id == active.id) detail.pokemon else active
+        val formReady = detail.pokemon.id == active.id
         val generations = detail.games.map { it.generation }.distinct()
         var shownGeneration by rememberSaveable(pokemon.id) {
             mutableIntStateOf(
@@ -151,6 +157,30 @@ fun PokemonScreen(
                     Spacer(Modifier.height(8.dp))
                     TypeRow(pokemon.type1, pokemon.type2)
                 }
+                if (detail.variants.size > 1) {
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        text = "FORM",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Mist,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(detail.variants, key = { it.id }) { form ->
+                            FilterChip(
+                                selected = form.id == active.id,
+                                onClick = { onSelectVariant(form.id) },
+                                label = { Text(form.name) },
+                                colors = chipColors(form.id == active.id),
+                                border = chipBorder(form.id == active.id),
+                            )
+                        }
+                    }
+                }
+                if (!formReady) {
+                    Spacer(Modifier.height(32.dp))
+                    CircularProgressIndicator(color = Amber)
+                } else {
                 Spacer(Modifier.height(20.dp))
                 Text(
                     text = "GENERATION",
@@ -188,9 +218,10 @@ fun PokemonScreen(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
+                }
             }
 
-            if (!detail.inSelectedGame) {
+            if (formReady && !detail.inSelectedGame) {
                 item {
                     MissingGameCard(
                         pokemonName = pokemon.name,
@@ -199,7 +230,7 @@ fun PokemonScreen(
                         onSelectGame = onSelectGame,
                     )
                 }
-            } else if (!showingSelectedGame) {
+            } else if (formReady && !showingSelectedGame) {
                 item {
                     Text(
                         text = "Choose a Generation ${roman(shownGeneration)} game to see this learnset.",
@@ -207,7 +238,7 @@ fun PokemonScreen(
                         color = Mist,
                     )
                 }
-            } else {
+            } else if (formReady) {
                 item {
                     Text(
                         text = "${detail.moves.size} level-up moves in ${selectedGame.name}",

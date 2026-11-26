@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gamedex.learnset.data.DexRepository
+import com.gamedex.learnset.data.DexSort
 import com.gamedex.learnset.data.Game
 import com.gamedex.learnset.data.PokemonDetail
 import com.gamedex.learnset.data.PokemonSummary
@@ -25,6 +26,7 @@ data class DexUiState(
     val selectedGameId: Int? = null,
     val query: String = "",
     val generation: Int = 0,
+    val sort: DexSort = DexSort.National,
     val results: List<PokemonSummary> = emptyList(),
     val listLoaded: Boolean = false,
     val detail: PokemonDetail? = null,
@@ -40,6 +42,7 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
 
     private val query = MutableStateFlow("")
     private val generation = MutableStateFlow(0)
+    private val sort = MutableStateFlow(DexSort.National)
     private val selectedGameId = MutableStateFlow<Int?>(null)
     private val openedPokemonId = MutableStateFlow<Int?>(null)
 
@@ -51,11 +54,12 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(ready = true, games = loaded, selectedGameId = latest) }
         }
         viewModelScope.launch {
-            combine(query.debounce(120), generation) { text, gen -> text to gen }
-                .collectLatest { (text, gen) ->
-                    val results = withContext(Dispatchers.IO) { repository.search(text, gen) }
-                    _state.update { it.copy(results = results, listLoaded = true) }
-                }
+            combine(query.debounce(120), generation, sort) { text, gen, sortMode ->
+                Triple(text, gen, sortMode)
+            }.collectLatest { (text, gen, sortMode) ->
+                val results = withContext(Dispatchers.IO) { repository.search(text, gen, sortMode) }
+                _state.update { it.copy(results = results, listLoaded = true, sort = sortMode) }
+            }
         }
         viewModelScope.launch {
             combine(openedPokemonId, selectedGameId) { id, gameId -> id to gameId }
@@ -80,6 +84,11 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(generation = generationId) }
     }
 
+    fun onSortChange(sortMode: DexSort) {
+        sort.value = sortMode
+        _state.update { it.copy(sort = sortMode) }
+    }
+
     fun selectGame(gameId: Int) {
         selectedGameId.value = gameId
         _state.update { it.copy(selectedGameId = gameId, moveQuery = "") }
@@ -91,6 +100,12 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(openedPokemonId = pokemonId, moveQuery = "", detail = null) }
     }
 
+    fun selectVariant(pokemonId: Int) {
+        if (openedPokemonId.value == pokemonId) return
+        openedPokemonId.value = pokemonId
+        _state.update { it.copy(openedPokemonId = pokemonId, moveQuery = "") }
+    }
+
     fun onMoveQueryChange(value: String) {
         _state.update { it.copy(moveQuery = value) }
     }
@@ -100,6 +115,12 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
         val available = repository.gamesFor(pokemonId)
         val inGame = available.any { it.id == gameId }
         val moves = if (inGame) repository.learnset(pokemonId, gameId) else emptyList()
-        return PokemonDetail(pokemon, available, moves, inGame)
+        return PokemonDetail(
+            pokemon = pokemon,
+            variants = repository.variants(pokemon.speciesId),
+            games = available,
+            moves = moves,
+            inSelectedGame = inGame,
+        )
     }
 }

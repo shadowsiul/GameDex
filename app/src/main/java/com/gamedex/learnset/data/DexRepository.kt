@@ -25,18 +25,29 @@ class DexRepository(context: Context) {
         return games
     }
 
-    fun search(rawQuery: String, generation: Int): List<PokemonSummary> {
+    fun search(rawQuery: String, generation: Int, sort: DexSort): List<PokemonSummary> {
         val key = normalize(rawQuery)
+        val generationClause = if (generation == 0) "" else "AND generation = ?"
+        val orderBy = when (sort) {
+            DexSort.National -> "species_id, id"
+            DexSort.Species -> "dex_order, id"
+        }
+        val args = buildList {
+            add(key)
+            add(key)
+            if (generation != 0) add(generation.toString())
+        }
         val results = mutableListOf<PokemonSummary>()
         db.rawQuery(
             """
             SELECT id, species_id, name, generation, type1, type2
             FROM pokemon
-            WHERE (? = 0 OR generation = ?)
+            WHERE is_default = 1
               AND (? = '' OR name_search LIKE '%' || ? || '%')
-            ORDER BY dex_order, id
+            $generationClause
+            ORDER BY $orderBy
             """.trimIndent(),
-            arrayOf(generation.toString(), generation.toString(), key, key),
+            args.toTypedArray(),
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 results += readPokemon(cursor)
@@ -55,6 +66,24 @@ class DexRepository(context: Context) {
         ).use { cursor ->
             return if (cursor.moveToFirst()) readPokemon(cursor) else null
         }
+    }
+
+    fun variants(speciesId: Int): List<PokemonSummary> {
+        val forms = mutableListOf<PokemonSummary>()
+        db.rawQuery(
+            """
+            SELECT id, species_id, name, generation, type1, type2
+            FROM pokemon
+            WHERE species_id = ?
+            ORDER BY dex_order, id
+            """.trimIndent(),
+            arrayOf(speciesId.toString()),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                forms += readPokemon(cursor)
+            }
+        }
+        return forms
     }
 
     fun gamesFor(pokemonId: Int): List<Game> {

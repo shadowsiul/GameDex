@@ -23,15 +23,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +46,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gamedex.learnset.data.Game
+import com.gamedex.learnset.data.DexSort
 import com.gamedex.learnset.data.PokemonSummary
 import com.gamedex.learnset.ui.theme.Amber
 import com.gamedex.learnset.ui.theme.AmberInk
@@ -56,10 +63,9 @@ fun DexListScreen(
     state: DexUiState,
     onQueryChange: (String) -> Unit,
     onGenerationChange: (Int) -> Unit,
-    onPickGame: () -> Unit,
+    onSortChange: (DexSort) -> Unit,
     onOpen: (Int) -> Unit,
 ) {
-    val selectedGame = state.games.firstOrNull { it.id == state.selectedGameId }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -69,26 +75,30 @@ fun DexListScreen(
             .imePadding(),
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-            Text(
-                text = "GAMEDEX",
-                style = MaterialTheme.typography.labelMedium,
-                color = Amber,
-            )
-            Text(
-                text = "Level-up moves",
-                style = MaterialTheme.typography.displaySmall,
-            )
-            Text(
-                text = "What each Pokémon learns, in every main-series game.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Mist,
-            )
+            Box(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(end = 132.dp)) {
+                    Text(
+                        text = "GAMEDEX",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Amber,
+                    )
+                    Text(
+                        text = "Level-up moves",
+                        style = MaterialTheme.typography.displaySmall,
+                    )
+                    Text(
+                        text = "What each Pokémon learns, in every main-series game.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Mist,
+                    )
+                }
+                SortMenu(
+                    sort = state.sort,
+                    onSortChange = onSortChange,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
+            }
             Spacer(Modifier.height(16.dp))
-            GameContextBar(
-                game = selectedGame,
-                onClick = onPickGame,
-            )
-            Spacer(Modifier.height(12.dp))
             SearchField(
                 value = state.query,
                 onValueChange = onQueryChange,
@@ -164,39 +174,68 @@ private fun BoxCentered(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun GameContextBar(game: Game?, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(InkHigh)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = "LEVELS FROM",
-                style = MaterialTheme.typography.labelMedium,
-                color = Amber,
+private fun SortMenu(
+    sort: DexSort,
+    onSortChange: (DexSort) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val label = when (sort) {
+        DexSort.National -> "National"
+        DexSort.Species -> "Species"
+    }
+    Box(modifier) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(InkHigh)
+                .clickable { expanded = true }
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Sort,
+                contentDescription = "Change sort",
+                tint = Amber,
+                modifier = Modifier.size(18.dp),
             )
+            Spacer(Modifier.width(6.dp))
             Text(
-                text = game?.name ?: "Choose a game",
-                style = MaterialTheme.typography.titleMedium,
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = Cream,
             )
-            if (game != null) {
-                Text(
-                    text = "Generation ${roman(game.generation)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Mist,
-                )
-            }
         }
-        Icon(
-            imageVector = Icons.Filled.KeyboardArrowDown,
-            contentDescription = "Change game",
-            tint = Cream,
-        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = InkRaised,
+        ) {
+            DropdownMenuItem(
+                text = { Text("National dex") },
+                onClick = {
+                    onSortChange(DexSort.National)
+                    expanded = false
+                },
+                leadingIcon = if (sort == DexSort.National) {
+                    { Icon(Icons.Filled.Check, contentDescription = null, tint = Amber) }
+                } else {
+                    null
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Species family") },
+                onClick = {
+                    onSortChange(DexSort.Species)
+                    expanded = false
+                },
+                leadingIcon = if (sort == DexSort.Species) {
+                    { Icon(Icons.Filled.Check, contentDescription = null, tint = Amber) }
+                } else {
+                    null
+                },
+            )
+        }
     }
 }
 

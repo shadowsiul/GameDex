@@ -1,5 +1,10 @@
 package com.gamedex.learnset.data
 
+enum class DexSort {
+    National,
+    Species,
+}
+
 data class PokemonSummary(
     val id: Int,
     val speciesId: Int,
@@ -24,6 +29,7 @@ data class LearnedMove(
 
 data class PokemonDetail(
     val pokemon: PokemonSummary,
+    val variants: List<PokemonSummary>,
     val games: List<Game>,
     val moves: List<LearnedMove>,
     val inSelectedGame: Boolean,

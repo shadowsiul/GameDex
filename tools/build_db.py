@@ -199,7 +199,8 @@ def main() -> None:
           generation INTEGER NOT NULL,
           type1 TEXT NOT NULL,
           type2 TEXT,
-          dex_order INTEGER NOT NULL
+          dex_order INTEGER NOT NULL,
+          is_default INTEGER NOT NULL
         );
         CREATE TABLE game (
           id INTEGER PRIMARY KEY,
@@ -242,13 +243,35 @@ def main() -> None:
             order_bias = form_order.get(pokemon_id, 1)
         primary, secondary = types_of(pokemon_id)
         dex_order = species_order.get(species_id, species_id) * 100 + order_bias
+        is_default = 1 if row["is_default"] == "1" else 0
         pokemon_insert.append(
-            (pokemon_id, species_id, name, search_key(name), generation, primary, secondary, dex_order)
+            (
+                pokemon_id,
+                species_id,
+                name,
+                search_key(name),
+                generation,
+                primary,
+                secondary,
+                dex_order,
+                is_default,
+            )
         )
+
+    search_by_species: dict[int, str] = defaultdict(str)
+    for record in pokemon_insert:
+        search_by_species[record[1]] += record[3]
+    pokemon_insert = [
+        record[:3] + (search_by_species[record[1]],) + record[4:]
+        if record[8] == 1
+        else record
+        for record in pokemon_insert
+    ]
     connection.executemany(
         """
-        INSERT INTO pokemon (id, species_id, name, name_search, generation, type1, type2, dex_order)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO pokemon (
+          id, species_id, name, name_search, generation, type1, type2, dex_order, is_default
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         pokemon_insert,
     )

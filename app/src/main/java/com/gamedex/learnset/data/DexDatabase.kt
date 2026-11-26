@@ -36,6 +36,6 @@ class DexDatabase(context: Context) {
         const val FILE_NAME = "gamedex.db"
         const val PREFS = "gamedex"
         const val KEY_VERSION = "db_version"
-        const val DB_VERSION = 1
+        const val DB_VERSION = 2
     }
 }
