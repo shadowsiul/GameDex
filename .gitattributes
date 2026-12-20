@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Keep script line endings correct on every OS
+gradlew text eol=lf
+*.bat text eol=crlf
