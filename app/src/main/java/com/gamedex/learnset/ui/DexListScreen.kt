@@ -84,7 +84,7 @@ fun DexListScreen(
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
             Box(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(end = 132.dp)) {
+                Column(Modifier.padding(end = 164.dp)) {
                     Text(
                         text = "GAMEDEX",
                         style = MaterialTheme.typography.labelMedium,
@@ -94,20 +94,20 @@ fun DexListScreen(
                         text = "Level-up moves",
                         style = MaterialTheme.typography.displaySmall,
                     )
-                    Text(
-                        text = "What each Pokémon learns, in every main-series game.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Mist,
-                    )
                 }
-                Column(
+                Row(
                     modifier = Modifier.align(Alignment.TopEnd),
-                    horizontalAlignment = Alignment.End,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SortMenu(sort = state.sort, onSortChange = onSortChange)
                     MoreMenu(onCheckForUpdates = onCheckForUpdates)
                 }
             }
+            Text(
+                text = "What each Pokémon learns, in every main-series game.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Mist,
+            )
             Spacer(Modifier.height(16.dp))
             SearchField(
                 value = state.query,
@@ -258,7 +258,7 @@ private fun MoreMenu(onCheckForUpdates: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     var autoCheck by remember { mutableStateOf(prefs.autoCheck) }
     Box {
-        IconButton(onClick = { expanded = true }) {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.size(40.dp)) {
             Icon(Icons.Filled.MoreVert, contentDescription = "More options", tint = Mist)
         }
         DropdownMenu(
