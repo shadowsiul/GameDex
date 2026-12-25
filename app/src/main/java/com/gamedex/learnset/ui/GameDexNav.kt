@@ -10,7 +10,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 
 @Composable
-fun GameDexNav(viewModel: DexViewModel) {
+fun GameDexNav(viewModel: DexViewModel, onCheckForUpdates: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val navController = rememberNavController()
 
@@ -21,6 +21,7 @@ fun GameDexNav(viewModel: DexViewModel) {
                 onQueryChange = viewModel::onQueryChange,
                 onGenerationChange = viewModel::onGenerationChange,
                 onSortChange = viewModel::onSortChange,
+                onCheckForUpdates = onCheckForUpdates,
                 onOpen = { pokemonId ->
                     viewModel.openPokemon(pokemonId)
                     navController.navigate("pokemon/$pokemonId")

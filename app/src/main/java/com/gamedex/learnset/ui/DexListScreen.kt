@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -31,6 +32,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +44,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,6 +62,8 @@ import com.gamedex.learnset.ui.theme.Mist
 import com.gamedex.learnset.ui.theme.dexNumber
 import com.gamedex.learnset.ui.theme.roman
 import com.gamedex.learnset.ui.theme.typeColor
+import com.gamedex.learnset.update.UpdatePrefs
+import com.gamedex.learnset.update.Updater
 
 @Composable
 fun DexListScreen(
@@ -65,6 +71,7 @@ fun DexListScreen(
     onQueryChange: (String) -> Unit,
     onGenerationChange: (Int) -> Unit,
     onSortChange: (DexSort) -> Unit,
+    onCheckForUpdates: () -> Unit,
     onOpen: (Int) -> Unit,
 ) {
     Column(
@@ -93,11 +100,13 @@ fun DexListScreen(
                         color = Mist,
                     )
                 }
-                SortMenu(
-                    sort = state.sort,
-                    onSortChange = onSortChange,
+                Column(
                     modifier = Modifier.align(Alignment.TopEnd),
-                )
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    SortMenu(sort = state.sort, onSortChange = onSortChange)
+                    MoreMenu(onCheckForUpdates = onCheckForUpdates)
+                }
             }
             Spacer(Modifier.height(16.dp))
             SearchField(
@@ -232,6 +241,52 @@ private fun SortMenu(
                 },
                 leadingIcon = if (sort == DexSort.Species) {
                     { Icon(Icons.Filled.Check, contentDescription = null, tint = Amber) }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+}
+
+/** The version and its update options. */
+@Composable
+private fun MoreMenu(onCheckForUpdates: () -> Unit) {
+    val context = LocalContext.current
+    val version = remember { Updater.installedName(context) }
+    val prefs = remember { UpdatePrefs(context) }
+    var expanded by remember { mutableStateOf(false) }
+    var autoCheck by remember { mutableStateOf(prefs.autoCheck) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = "More options", tint = Mist)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = InkRaised,
+        ) {
+            Text(
+                text = stringResource(R.string.version, version),
+                style = MaterialTheme.typography.labelMedium,
+                color = Mist,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.update_check)) },
+                onClick = {
+                    expanded = false
+                    onCheckForUpdates()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.update_auto)) },
+                onClick = {
+                    autoCheck = !autoCheck
+                    prefs.autoCheck = autoCheck
+                },
+                trailingIcon = if (autoCheck) {
+                    { Icon(Icons.Filled.Check, contentDescription = "On", tint = Amber) }
                 } else {
                     null
                 },
