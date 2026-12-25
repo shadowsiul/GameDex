@@ -18,7 +18,7 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             // Sideload builds need a certificate. The debug keystore signs this APK
             // so it can be installed; it is not a Play Store signing key.
             signingConfig = signingConfigs.getByName("debug")
