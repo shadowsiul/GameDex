@@ -220,7 +220,7 @@ def main() -> None:
           move_id INTEGER NOT NULL,
           level INTEGER NOT NULL,
           PRIMARY KEY (pokemon_id, game_id, move_id, level)
-        );
+        ) WITHOUT ROWID;
         """
     )
 
@@ -298,13 +298,8 @@ def main() -> None:
             for game_id, move_id, level in rows
         ],
     )
-    connection.executescript(
-        """
-        CREATE INDEX idx_pokemon_search ON pokemon (name_search);
-        CREATE INDEX idx_pokemon_generation ON pokemon (generation, dex_order);
-        CREATE INDEX idx_learn_pokemon_game ON learn (pokemon_id, game_id, level);
-        """
-    )
+    # No extra indexes: learn is looked up by its own primary key, and pokemon is
+    # small enough that a full scan is just as fast.
     connection.execute("PRAGMA user_version = 1")
     connection.commit()
     connection.execute("VACUUM")

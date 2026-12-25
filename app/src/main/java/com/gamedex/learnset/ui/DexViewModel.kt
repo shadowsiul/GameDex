@@ -54,7 +54,8 @@ class DexViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(ready = true, games = loaded, selectedGameId = latest) }
         }
         viewModelScope.launch {
-            combine(query.debounce(120), generation, sort) { text, gen, sortMode ->
+            // Only wait while someone is typing, not for the first list or a cleared search.
+            combine(query.debounce { if (it.isEmpty()) 0L else 120L }, generation, sort) { text, gen, sortMode ->
                 Triple(text, gen, sortMode)
             }.collectLatest { (text, gen, sortMode) ->
                 val results = withContext(Dispatchers.IO) { repository.search(text, gen, sortMode) }

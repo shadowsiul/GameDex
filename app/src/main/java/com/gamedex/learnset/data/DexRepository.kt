@@ -1,29 +1,15 @@
 package com.gamedex.learnset.data
 
 import android.content.Context
+import android.database.Cursor
 import java.text.Normalizer
 
 class DexRepository(context: Context) {
     private val appContext = context.applicationContext
     private val db by lazy { DexDatabase(appContext).readable }
 
-    fun games(): List<Game> {
-        val games = mutableListOf<Game>()
-        db.rawQuery(
-            "SELECT id, generation, name, sort_order FROM game ORDER BY sort_order",
-            null,
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                games += Game(
-                    id = cursor.getInt(0),
-                    generation = cursor.getInt(1),
-                    name = cursor.getString(2),
-                    sortOrder = cursor.getInt(3),
-                )
-            }
-        }
-        return games
-    }
+    fun games(): List<Game> =
+        query("SELECT id, generation, name, sort_order FROM game ORDER BY sort_order", read = ::readGame)
 
     fun search(rawQuery: String, generation: Int, sort: DexSort): List<PokemonSummary> {
         val key = normalize(rawQuery)
@@ -37,8 +23,7 @@ class DexRepository(context: Context) {
             add(key)
             if (generation != 0) add(generation.toString())
         }
-        val results = mutableListOf<PokemonSummary>()
-        db.rawQuery(
+        return query(
             """
             SELECT id, species_id, name, generation, type1, type2
             FROM pokemon
@@ -47,72 +32,47 @@ class DexRepository(context: Context) {
             $generationClause
             ORDER BY $orderBy
             """.trimIndent(),
-            args.toTypedArray(),
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                results += readPokemon(cursor)
-            }
-        }
-        return results
+            *args.toTypedArray(),
+            read = ::readPokemon,
+        )
     }
 
-    fun pokemon(id: Int): PokemonSummary? {
-        db.rawQuery(
+    fun pokemon(id: Int): PokemonSummary? =
+        query(
             """
             SELECT id, species_id, name, generation, type1, type2
             FROM pokemon WHERE id = ?
             """.trimIndent(),
-            arrayOf(id.toString()),
-        ).use { cursor ->
-            return if (cursor.moveToFirst()) readPokemon(cursor) else null
-        }
-    }
+            id.toString(),
+            read = ::readPokemon,
+        ).firstOrNull()
 
-    fun variants(speciesId: Int): List<PokemonSummary> {
-        val forms = mutableListOf<PokemonSummary>()
-        db.rawQuery(
+    fun variants(speciesId: Int): List<PokemonSummary> =
+        query(
             """
             SELECT id, species_id, name, generation, type1, type2
             FROM pokemon
             WHERE species_id = ?
             ORDER BY dex_order, id
             """.trimIndent(),
-            arrayOf(speciesId.toString()),
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                forms += readPokemon(cursor)
-            }
-        }
-        return forms
-    }
+            speciesId.toString(),
+            read = ::readPokemon,
+        )
 
-    fun gamesFor(pokemonId: Int): List<Game> {
-        val games = mutableListOf<Game>()
-        db.rawQuery(
+    fun gamesFor(pokemonId: Int): List<Game> =
+        query(
             """
-            SELECT DISTINCT g.id, g.generation, g.name, g.sort_order
+            SELECT g.id, g.generation, g.name, g.sort_order
             FROM game g
-            JOIN learn l ON l.game_id = g.id
-            WHERE l.pokemon_id = ?
+            WHERE EXISTS (SELECT 1 FROM learn l WHERE l.pokemon_id = ? AND l.game_id = g.id)
             ORDER BY g.sort_order
             """.trimIndent(),
-            arrayOf(pokemonId.toString()),
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                games += Game(
-                    id = cursor.getInt(0),
-                    generation = cursor.getInt(1),
-                    name = cursor.getString(2),
-                    sortOrder = cursor.getInt(3),
-                )
-            }
-        }
-        return games
-    }
+            pokemonId.toString(),
+            read = ::readGame,
+        )
 
-    fun learnset(pokemonId: Int, gameId: Int): List<LearnedMove> {
-        val moves = mutableListOf<LearnedMove>()
-        db.rawQuery(
+    fun learnset(pokemonId: Int, gameId: Int): List<LearnedMove> =
+        query(
             """
             SELECT m.name, m.type, l.level
             FROM learn l
@@ -120,29 +80,39 @@ class DexRepository(context: Context) {
             WHERE l.pokemon_id = ? AND l.game_id = ?
             ORDER BY CASE WHEN l.level = 0 THEN 1 ELSE 0 END, l.level, m.name
             """.trimIndent(),
-            arrayOf(pokemonId.toString(), gameId.toString()),
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                moves += LearnedMove(
-                    name = cursor.getString(0),
-                    type = cursor.getString(1),
-                    level = cursor.getInt(2),
-                )
+            pokemonId.toString(),
+            gameId.toString(),
+        ) { cursor ->
+            LearnedMove(
+                name = cursor.getString(0),
+                type = cursor.getString(1),
+                level = cursor.getInt(2),
+            )
+        }
+
+    /** Runs [sql] and turns each row into an object. */
+    private fun <T> query(sql: String, vararg args: String, read: (Cursor) -> T): List<T> =
+        db.rawQuery(sql, args).use { cursor ->
+            buildList(cursor.count) {
+                while (cursor.moveToNext()) add(read(cursor))
             }
         }
-        return moves
-    }
 
-    private fun readPokemon(cursor: android.database.Cursor): PokemonSummary {
-        return PokemonSummary(
-            id = cursor.getInt(0),
-            speciesId = cursor.getInt(1),
-            name = cursor.getString(2),
-            generation = cursor.getInt(3),
-            type1 = cursor.getString(4),
-            type2 = cursor.getString(5)?.takeIf { it.isNotEmpty() },
-        )
-    }
+    private fun readGame(cursor: Cursor) = Game(
+        id = cursor.getInt(0),
+        generation = cursor.getInt(1),
+        name = cursor.getString(2),
+        sortOrder = cursor.getInt(3),
+    )
+
+    private fun readPokemon(cursor: Cursor) = PokemonSummary(
+        id = cursor.getInt(0),
+        speciesId = cursor.getInt(1),
+        name = cursor.getString(2),
+        generation = cursor.getInt(3),
+        type1 = cursor.getString(4),
+        type2 = cursor.getString(5)?.takeIf { it.isNotEmpty() },
+    )
 
     companion object {
         fun normalize(raw: String): String {

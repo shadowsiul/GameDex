@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -43,9 +42,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gamedex.learnset.R
 import com.gamedex.learnset.data.DexSort
 import com.gamedex.learnset.data.PokemonSummary
 import com.gamedex.learnset.ui.theme.Amber
@@ -144,7 +145,7 @@ fun DexListScreen(
                             modifier = Modifier.padding(bottom = 4.dp),
                         )
                     }
-                    items(state.results, key = { it.id }) { pokemon ->
+                    items(state.results, key = { it.id }, contentType = { "pokemon" }) { pokemon ->
                         PokemonRow(pokemon = pokemon, onClick = { onOpen(pokemon.id) })
                     }
                     item {
@@ -194,7 +195,7 @@ private fun SortMenu(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Filled.Sort,
+                painter = painterResource(R.drawable.ic_sort),
                 contentDescription = "Change sort",
                 tint = Amber,
                 modifier = Modifier.size(18.dp),
@@ -281,11 +282,13 @@ fun SearchField(
     }
 }
 
+/** 0 means every generation. */
+private val GenerationOptions = (0..9).toList()
+
 @Composable
 private fun GenerationChips(selected: Int, onSelect: (Int) -> Unit) {
-    val options = listOf(0) + (1..9).toList()
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(options) { generation ->
+        items(GenerationOptions) { generation ->
             val label = if (generation == 0) "All" else roman(generation)
             FilterChip(
                 selected = selected == generation,

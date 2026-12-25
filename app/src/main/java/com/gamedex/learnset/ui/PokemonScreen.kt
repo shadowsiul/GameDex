@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -111,7 +112,7 @@ fun PokemonScreen(
 
         val pokemon = if (detail.pokemon.id == active.id) detail.pokemon else active
         val formReady = detail.pokemon.id == active.id
-        val generations = detail.games.map { it.generation }.distinct()
+        val generations = remember(detail.games) { detail.games.map { it.generation }.distinct() }
         var shownGeneration by rememberSaveable(pokemon.id) {
             mutableIntStateOf(
                 detail.games.firstOrNull { it.id == selectedGame.id }?.generation
@@ -125,9 +126,9 @@ fun PokemonScreen(
         }
         val gamesInView = detail.games.filter { it.generation == shownGeneration }
         val showingSelectedGame = gamesInView.any { it.id == selectedGame.id } && detail.inSelectedGame
-        val filteredMoves = filterMoves(detail.moves, state.moveQuery)
-        val byLevel = filteredMoves.filter { it.level > 0 }
-        val onEvolution = filteredMoves.filter { it.level == 0 }
+        val (byLevel, onEvolution) = remember(detail.moves, state.moveQuery) {
+            filterMoves(detail.moves, state.moveQuery).partition { it.level > 0 }
+        }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -257,7 +258,7 @@ fun PokemonScreen(
                     )
                     Spacer(Modifier.height(16.dp))
                 }
-                if (filteredMoves.isEmpty()) {
+                if (byLevel.isEmpty() && onEvolution.isEmpty()) {
                     item {
                         Text(
                             text = "No moves match that filter.",
@@ -268,13 +269,13 @@ fun PokemonScreen(
                 } else {
                     if (byLevel.isNotEmpty()) {
                         item { SectionLabel("By level") }
-                        items(byLevel, key = { "lv-${it.level}-${it.name}" }) { move ->
+                        items(byLevel, key = { "lv-${it.level}-${it.name}" }, contentType = { "move" }) { move ->
                             MoveRow(move)
                         }
                     }
                     if (onEvolution.isNotEmpty()) {
                         item { SectionLabel("On evolution") }
-                        items(onEvolution, key = { "evo-${it.name}" }) { move ->
+                        items(onEvolution, key = { "evo-${it.name}" }, contentType = { "move" }) { move ->
                             MoveRow(move)
                         }
                     }

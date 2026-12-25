@@ -19,13 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.gamedex.learnset.ui.theme.AmberInk
 import com.gamedex.learnset.ui.theme.artworkUrl
 import com.gamedex.learnset.ui.theme.spriteUrl
@@ -64,10 +62,7 @@ fun PokemonArtwork(
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(url)
-                .crossfade(true)
-                .build(),
+            model = url,
             contentDescription = name,
             contentScale = ContentScale.Fit,
             modifier = Modifier.size(size),
